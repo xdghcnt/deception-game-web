@@ -421,11 +421,11 @@ body {
 }
 
 .card-face.weapons {
-    background-image: url(weapons.jpg);
+    background-image: url(weapons.jpg?v=2);
 }
 
 .card-face.clues {
-    background-image: url(clues.jpg);
+    background-image: url(clues.jpg?v=2);
 }
 
 .card-selects {

@@ -151,9 +151,9 @@ function init(wsServer, path) {
                         room.reconBullets = {};
                         room.cards = {};
                         if (deckState.weapon.length < playersCount * room.cardsSize)
-                            deckState.weapon = shuffleArray(Array(90).fill(null).map((v, index) => index));
+                            deckState.weapon = shuffleArray(Array(156).fill(null).map((v, index) => index));
                         if (deckState.clue.length < playersCount * room.cardsSize)
-                            deckState.clue = shuffleArray(Array(200).fill(null).map((v, index) => index));
+                            deckState.clue = shuffleArray(Array(282).fill(null).map((v, index) => index));
                         room.cards = room.playerSlots.map((user, slot) =>
                             user !== null && slot !== room.master ? {
                                 weapons: deckState.weapon.splice(0, room.cardsSize),
