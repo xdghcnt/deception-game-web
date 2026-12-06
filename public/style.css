@@ -1136,3 +1136,70 @@ body {
 .chat-messages {
     color: white;
 }
+
+/* Зум карты: лупа в углу закрепляет, холд по карте показывает, пока держишь */
+.card-face {
+    -webkit-touch-callout: none;
+    user-select: none;
+}
+
+.card-zoom-button {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    z-index: 2;
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.card-zoom-button .material-icons {
+    font-size: 16px;
+}
+
+.card:hover .card-zoom-button {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .card-zoom-button {
+        opacity: 1;
+    }
+}
+
+.card-zoom {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+    justify-content: center;
+    background: rgba(8, 9, 12, 0.92);
+}
+
+/* пока держат кнопку, оверлей прозрачен для мыши, иначе картинка «моргает» */
+.card-zoom.hold {
+    pointer-events: none;
+}
+
+.card-zoom img {
+    height: min(84vh, 278px);
+    max-width: 94vw;
+    object-fit: contain;
+    border-radius: 3%;
+}
+
+.card-zoom-hint {
+    color: #ddd;
+    font-size: 14px;
+}

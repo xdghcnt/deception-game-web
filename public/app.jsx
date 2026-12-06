@@ -78,6 +78,83 @@ class Spectators extends React.Component {
     }
 }
 
+/** Оверлей зума — один на игру, карты зовут его через модульную ссылку. */
+let cardZoom = null;
+
+/**
+ * Карта в полный размер: в руке она мелкая, а надпись и рисунок надо разглядеть.
+ * Холд показывает, пока держишь; лупа — закрепляет. Как в Мемексите и библиотеке Contest.
+ */
+class CardZoom extends React.Component {
+    constructor(props) {
+        super(props);
+        this.state = {zoom: null};
+        cardZoom = this;
+        this.onKey = (evt) => evt.key === "Escape" && this.close();
+        this.end = () => {
+            clearTimeout(this.holdTimer);
+            if (this.shown)
+                this.shownEndedAt = Date.now();
+            this.shown = false;
+            if (this.state.zoom && !this.state.zoom.pinned)
+                this.setState({zoom: null});
+        };
+    }
+
+    componentDidMount() {
+        window.addEventListener("keydown", this.onKey);
+    }
+
+    componentWillUnmount() {
+        window.removeEventListener("keydown", this.onKey);
+        if (cardZoom === this)
+            cardZoom = null;
+    }
+
+    /* Задержка перед показом: мгновенный оверлей мешал бы обычным нажатиям,
+       а на тачах палец задерживается на карте дольше мыши */
+    start(type, card, touch) {
+        clearTimeout(this.holdTimer);
+        this.shown = false;
+        this.holdTimer = setTimeout(() => {
+            this.shown = true;
+            this.setState({zoom: {type, card, pinned: false}});
+        }, touch ? 650 : 150);
+        // отпускание слушаем на окне: оверлей сразу накрывает карту
+        window.addEventListener("mouseup", this.end, {once: true});
+        window.addEventListener("touchend", this.end, {once: true});
+    }
+
+    pin(type, card) {
+        clearTimeout(this.holdTimer);
+        this.setState({zoom: {type, card, pinned: true}});
+    }
+
+    close() {
+        this.setState({zoom: null});
+    }
+
+    /** Для клика карты: гасит клик, которым кончился холд, — иначе он отметит карту. */
+    swallowAfterHold(evt) {
+        // клик приходит сразу за отпусканием; позже — это уже новое нажатие
+        if (!(Date.now() - this.shownEndedAt < 400))
+            return;
+        this.shownEndedAt = 0;
+        evt.preventDefault();
+        evt.stopPropagation();
+    }
+
+    render() {
+        const zoom = this.state.zoom;
+        if (!zoom)
+            return null;
+        return (<div className={cs("card-zoom", {hold: !zoom.pinned})} onClick={() => this.close()}>
+            <img src={`/deception/cards/${zoom.type}/${zoom.card}.jpg`} alt=""/>
+            {zoom.pinned ? <span className="card-zoom-hint">клик или Esc — закрыть</span> : ""}
+        </div>);
+    }
+}
+
 class Card extends React.Component {
     render() {
         try {
@@ -89,13 +166,22 @@ class Card extends React.Component {
                 isRightCard = props.data.player.weapon !== null
                     && props.data.player.murderer === props.slot
                     && props.data.player[props.cardType === "weapons" ? "weapon" : "clue"] === props.cardId,
-                isCriminal = props.data.userSlot !== null && (props.data.userSlot === props.data.player.murderer || props.data.userSlot === props.data.player.assistant);
+                isCriminal = props.data.userSlot !== null && (props.data.userSlot === props.data.player.murderer || props.data.userSlot === props.data.player.assistant),
+                zoomable = props.card !== null && cardZoom !== null;
             return (<div
                 className={cs("card", {
                     correct: isRightCard,
                     button: props.data.userSlot !== null && (props.data.phase > 1 || isCriminal)
                 })}
-                onTouchStart={(e) => e.target.focus()}
+                onTouchStart={(e) => {
+                    e.target.focus();
+                    zoomable && !e.target.closest(".card-check, .card-zoom-button")
+                    && cardZoom.start(props.cardType, props.card, true);
+                }}
+                onMouseDown={(e) => e.button === 0 && zoomable
+                    && !e.target.closest(".card-check, .card-zoom-button")
+                    && cardZoom.start(props.cardType, props.card, false)}
+                onClickCapture={(evt) => cardZoom && cardZoom.swallowAfterHold(evt)}
                 onClick={(evt) => !evt.stopPropagation() && props.handleCardMark(props.cardId)}>
                 <div
                     className={cs("card-face", props.cardType, {back: props.card === null})}
@@ -128,6 +214,11 @@ class Card extends React.Component {
                                 onClick={(evt) => !evt.stopPropagation() && props.handleCardSelect(props.cardId)}>✔</div>)
                         : ""}
                 </div>
+                {zoomable ? <div className="card-zoom-button" title="Посмотреть в полный размер"
+                                 onClick={(evt) => !evt.stopPropagation()
+                                     && cardZoom.pin(props.cardType, props.card)}>
+                    <i className="material-icons">search</i>
+                </div> : ""}
             </div>)
         } catch (e) {
             console.error(e);
@@ -489,6 +580,10 @@ class Game extends React.Component {
         this.socket.emit("toggle-simple-locations");
     }
 
+    handleToggleOriginalCards() {
+        this.socket.emit("toggle-original-cards");
+    }
+
     handleToggleDisableWitness() {
         this.socket.emit("toggle-disable-witness");
     }
@@ -726,6 +821,7 @@ class Game extends React.Component {
                         .map((value, slot) => showEmptySlots ? slot : value);
                 return (
                     <div className={cs("game", {isMaster})}>
+                        <CardZoom/>
                         <CommonRoom state={this.state} app={this}/>
                         <div
                             className={cs("background-list", `phase-${data.phase}`, {
@@ -949,6 +1045,14 @@ class Game extends React.Component {
                                                   className="material-icons start-game settings-button">visibility</i>)
                                             : (<i onClick={() => this.handleToggleDisableWitness()}
                                                   className="material-icons start-game settings-button">visibility_off</i>)) : ""}
+                                    {(isHost && data.phase === 0)
+                                        ? (!data.originalCards
+                                            ? (<i onClick={() => this.handleToggleOriginalCards()}
+                                                  title="Карты: расширенный набор (156 орудий, 282 улики)"
+                                                  className="material-icons start-game settings-button">library_add</i>)
+                                            : (<i onClick={() => this.handleToggleOriginalCards()}
+                                                  title="Карты: оригинальный набор (90 орудий, 200 улик)"
+                                                  className="material-icons start-game settings-button">library_books</i>)) : ""}
                                     {(isHost && data.paused) ? (data.teamsLocked
                                         ? (<i onClick={() => this.handleToggleTeamLockClick()}
                                               className="material-icons start-game settings-button">lock_outline</i>)

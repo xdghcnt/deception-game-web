@@ -53,6 +53,7 @@ function init(wsServer, path) {
                     nextGameCardsSize: 4,
                     simpleLocations: false,
                     disableWitness: false,
+                    originalCards: false,
                     testMode
                 },
                 state = {
@@ -150,10 +151,14 @@ function init(wsServer, path) {
                         }
                         room.reconBullets = {};
                         room.cards = {};
-                        if (deckState.weapon.length < playersCount * room.cardsSize)
-                            deckState.weapon = shuffleArray(Array(156).fill(null).map((v, index) => index));
-                        if (deckState.clue.length < playersCount * room.cardsSize)
-                            deckState.clue = shuffleArray(Array(282).fill(null).map((v, index) => index));
+                        // Оригинальные карты — первые 90 орудий и 200 улик спрайта, дальше расширение
+                        const originalCards = !!room.originalCards,
+                            deckChanged = deckState.originalCards !== originalCards;
+                        deckState.originalCards = originalCards;
+                        if (deckChanged || deckState.weapon.length < playersCount * room.cardsSize)
+                            deckState.weapon = shuffleArray(Array(originalCards ? 90 : 156).fill(null).map((v, index) => index));
+                        if (deckChanged || deckState.clue.length < playersCount * room.cardsSize)
+                            deckState.clue = shuffleArray(Array(originalCards ? 200 : 282).fill(null).map((v, index) => index));
                         room.cards = room.playerSlots.map((user, slot) =>
                             user !== null && slot !== room.master ? {
                                 weapons: deckState.weapon.splice(0, room.cardsSize),
@@ -578,6 +583,11 @@ function init(wsServer, path) {
                 "toggle-simple-locations": (user) => {
                     if (user === room.hostId)
                         room.simpleLocations = !room.simpleLocations;
+                    update();
+                },
+                "toggle-original-cards": (user) => {
+                    if (user === room.hostId && room.phase === 0)
+                        room.originalCards = !room.originalCards;
                     update();
                 },
                 "toggle-disable-witness": (user) => {
