@@ -160,9 +160,10 @@ class Card extends React.Component {
         try {
             const
                 props = this.props,
-                position = props.card === null
-                    ? 0
-                    : ((props.card + 1) * 72.26),
+                // спрайт рядами по 100 карт: шире 16384 px часть видеокарт не рисует
+                tile = props.card === null ? 0 : props.card + 1,
+                position = (tile % 100) * 72.26,
+                row = Math.floor(tile / 100) * 112,
                 isRightCard = props.data.player.weapon !== null
                     && props.data.player.murderer === props.slot
                     && props.data.player[props.cardType === "weapons" ? "weapon" : "clue"] === props.cardId,
@@ -185,7 +186,7 @@ class Card extends React.Component {
                 onClick={(evt) => !evt.stopPropagation() && props.handleCardMark(props.cardId)}>
                 <div
                     className={cs("card-face", props.cardType, {back: props.card === null})}
-                    style={{"background-position-x": -position}}/>
+                    style={{"background-position": `${-position}px ${-row}px`}}/>
                 <div className="card-marks">
                     {(props.marksData || []).map((selectSlot) => (
                         <div className={cs("card-mark", `card-mark-slot-${selectSlot}`, `bg-color-${selectSlot}`)}/>))}
